@@ -103,5 +103,5 @@ app.post('/print-batch', async (req, res) => {
   res.json({ results });
 });
 
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 app.listen(PORT, () => console.log(`simple.print running at http://localhost:${PORT}`));
