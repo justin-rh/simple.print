@@ -326,4 +326,14 @@ document.getElementById('download-template').addEventListener('click', () => {
 });
 
 // ── Init ───────────────────────────────────────────────────────
+(function () {
+  const p = new URLSearchParams(window.location.search);
+  const ln = p.get('labelName');
+  const ip = p.get('ip');
+  if (ln) labelNameEl.value = ln;
+  if (ip) {
+    deviceIpEl.value = ip;
+    document.getElementById('printerIp').value = ip;
+  }
+})();
 updatePreview();

@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const net = require('net');
 const path = require('path');
@@ -102,5 +103,5 @@ app.post('/print-batch', async (req, res) => {
   res.json({ results });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log(`simple.print running at http://localhost:${PORT}`));
