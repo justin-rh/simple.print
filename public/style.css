@@ -88,7 +88,9 @@ header p {
 .short { max-width: 110px; }
 
 input[type="text"],
-input[type="number"] {
+input[type="number"],
+input[type="password"],
+textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -578,3 +580,56 @@ fieldset.template-panel { border: none; min-width: 0; }
   font-stretch: condensed;
 }
 .row + .field-group { margin-top: 16px; }
+
+/* Login preview: absolutely positioned barcodes scaled from label dots */
+.login-preview {
+  display: block;
+  position: relative;
+  padding: 0;
+  min-height: 0;
+  aspect-ratio: 2 / 1;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.login-bar {
+  position: absolute;
+  image-rendering: pixelated;
+}
+
+.login-text {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+  font-family: 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
+  font-weight: 700;
+}
+
+.field-group.spaced { margin-top: 16px; }
+
+/* ITN preview: centered captions and values over positioned barcodes */
+.itn-caption,
+.itn-value {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1;
+  font-family: 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
+  font-weight: 700;
+}
+
+/* Hazmat preview: top line uses a heavier face to suggest the extended font */
+.hazmat-top { font-family: 'Arial Black', 'Arial', sans-serif; font-weight: 900; font-stretch: normal; }
+
+textarea {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+textarea:focus { outline: none; border-color: var(--accent); }
+
+.btn-small { align-self: flex-start; font-size: 0.8rem; padding: 6px 14px; }

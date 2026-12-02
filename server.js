@@ -51,7 +51,7 @@ app.post('/print', async (req, res) => {
 
   try {
     await sendZpl(config.printerIp, config.printerPort, zpl);
-    res.json({ ok: true, zpl });
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

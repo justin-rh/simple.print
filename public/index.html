@@ -82,6 +82,107 @@
         </section>
         </fieldset>
 
+        <!-- ── Login label ── -->
+        <fieldset class="template-panel" data-template="login" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="row">
+            <div class="field-group">
+              <label for="username">Username <span class="hint">(top barcode + text)</span></label>
+              <input type="text" id="username" name="username" value="" autocomplete="off" spellcheck="false" required />
+            </div>
+            <div class="field-group">
+              <label for="password">Password <span class="hint">(bottom barcode, not printed as text)</span></label>
+              <input type="password" id="password" name="password" value="" autocomplete="off" required />
+            </div>
+          </div>
+          <label class="checkbox-label">
+            <input type="checkbox" id="showPassword" />
+            Show password
+          </label>
+          <div class="field-group short spaced">
+            <label for="loginQuantity">Copies</label>
+            <input type="number" id="loginQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
+
+        <!-- ── OMD Customs label ── -->
+        <fieldset class="template-panel" data-template="omd" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="field-group">
+            <label for="omdText">Label Text <span class="hint">(one printed line per line)</span></label>
+            <textarea id="omdText" name="omdText" rows="6" spellcheck="false" required></textarea>
+          </div>
+          <div class="field-group">
+            <button type="button" class="btn-ghost btn-small" id="omd-reset">Reset to standard text</button>
+          </div>
+          <div class="field-group short">
+            <label for="omdQuantity">Copies</label>
+            <input type="number" id="omdQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
+
+        <!-- ── Mexico Broker label ── -->
+        <fieldset class="template-panel" data-template="mexico" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="field-group">
+            <label for="mexicoText">Label Text <span class="hint">(one printed line per line)</span></label>
+            <textarea id="mexicoText" name="mexicoText" rows="6" spellcheck="false" required></textarea>
+          </div>
+          <div class="field-group">
+            <button type="button" class="btn-ghost btn-small" id="mexico-reset">Reset to standard text</button>
+          </div>
+          <div class="field-group short">
+            <label for="mexicoQuantity">Copies</label>
+            <input type="number" id="mexicoQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
+
+        <!-- ── Hazmat label ── -->
+        <fieldset class="template-panel" data-template="hazmat" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="field-group">
+            <label for="hazmatTop">Top Line <span class="hint">(large, wide)</span></label>
+            <input type="text" id="hazmatTop" name="hazmatTop" value="UN 1219" autocomplete="off" required />
+          </div>
+          <div class="field-group">
+            <label for="hazmatBottom">Bottom Line</label>
+            <input type="text" id="hazmatBottom" name="hazmatBottom" value="Isopropanol" autocomplete="off" required />
+          </div>
+          <div class="field-group short">
+            <label for="hazmatQuantity">Copies</label>
+            <input type="number" id="hazmatQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
+
+        <!-- ── ITN label ── -->
+        <fieldset class="template-panel" data-template="itn" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="row">
+            <div class="field-group">
+              <label for="orderNumber">Order #</label>
+              <input type="text" id="orderNumber" name="orderNumber" value="A0RO0I-09" autocomplete="off" spellcheck="false" required />
+            </div>
+            <div class="field-group">
+              <label for="itnNumber">ITN #</label>
+              <input type="text" id="itnNumber" name="itnNumber" value="PH07382356" autocomplete="off" spellcheck="false" required />
+            </div>
+          </div>
+          <div class="field-group short spaced">
+            <label for="itnQuantity">Copies</label>
+            <input type="number" id="itnQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
+
         <div class="options-summary">
           <span>Printing to <strong id="opt-printer"></strong> · <span id="opt-size"></span> dots</span>
           <a href="options.html">Change options</a>
@@ -100,6 +201,25 @@
           <div class="label-preview rma-preview" id="rma-preview" data-template="rma" hidden>
             <div class="rma-line" id="rma-line-0"></div>
             <div class="rma-line" id="rma-line-1"></div>
+          </div>
+          <div class="label-preview login-preview" id="login-preview" data-template="login" hidden>
+            <canvas class="login-bar" id="login-user-bar"></canvas>
+            <div class="login-text" id="login-user-text"></div>
+            <canvas class="login-bar" id="login-pass-bar"></canvas>
+          </div>
+          <div class="label-preview rma-preview" id="omd-preview" data-template="omd" hidden></div>
+          <div class="label-preview rma-preview" id="mexico-preview" data-template="mexico" hidden></div>
+          <div class="label-preview rma-preview" id="hazmat-preview" data-template="hazmat" hidden>
+            <div class="rma-line hazmat-top" id="hazmat-line-0"></div>
+            <div class="rma-line" id="hazmat-line-1"></div>
+          </div>
+          <div class="label-preview login-preview" id="itn-preview" data-template="itn" hidden>
+            <div class="itn-caption" id="itn-cap-0"></div>
+            <canvas class="login-bar" id="itn-bar-0"></canvas>
+            <div class="itn-value" id="itn-val-0"></div>
+            <div class="itn-caption" id="itn-cap-1"></div>
+            <canvas class="login-bar" id="itn-bar-1"></canvas>
+            <div class="itn-value" id="itn-val-1"></div>
           </div>
           <div class="zpl-block">
             <label>ZPL Output</label>

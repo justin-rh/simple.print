@@ -8,6 +8,11 @@ Pick a format from the **Label Type** dropdown. Printer target, print width, and
 
 - **Device Label** — header text, Code 128 barcode, and device IP (Full Label / Barcode Only modes)
 - **RMA Label** — two large lines: `RMA#` + the RMA number zero-padded to 6 digits (e.g. `770` → `RMA#000770`), and an item ID
+- **Mexico Broker Label** — the standard five-line AFS customs broker text, centered; editable, with a reset button (no CSV batch: use Copies)
+- **OMD Customs Label** — the standard five-line OMD customs clearance text, centered; editable, with a reset button (no CSV batch: use Copies)
+- **Hazmat Label** — large, wide top line (e.g. `UN 1219`) and a bottom line (e.g. `Isopropanol`), both editable
+- **ITN Label** — "Order #" and "ITN #" captions, each over a centered Code 128 barcode with the value printed below
+- **Login Label** — username barcode with the username printed below it, and a password barcode (the password is never printed as text, and is masked on screen)
 
 Device Label options:
 
@@ -64,6 +69,29 @@ Select RMA Label in the Label Type dropdown before uploading. Blank cells fall b
 rmaNumber,itemId,printerIp,printerPort,quantity
 770,A2TMYJ-02,10.164.0.100,9100,1
 771,A2TMYJ-03,,,2
+```
+
+### Login Label CSV
+
+Select Login Label in the Label Type dropdown before uploading. Passwords are masked in the preview table.
+
+```csv
+username,password,printerIp,printerPort,quantity
+jdoe,ExamplePass1,10.164.0.100,9100,1
+```
+
+### Hazmat Label CSV
+
+```csv
+hazmatTop,hazmatBottom,printerIp,printerPort,quantity
+UN 1219,Isopropanol,10.164.0.100,9100,1
+```
+
+### ITN Label CSV
+
+```csv
+orderNumber,itnNumber,printerIp,printerPort,quantity
+A0RO0I-09,PH07382356,10.164.0.100,9100,1
 ```
 
 ## Adding a label format

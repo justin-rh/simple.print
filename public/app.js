@@ -19,6 +19,7 @@ const tpl = () => templates[activeTab];
 const typeSelect = document.getElementById('labelType');
 
 typeSelect.innerHTML = Object.values(templates)
+  .sort((a, b) => a.name.localeCompare(b.name))
   .map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
 
 function setTab(id) {
@@ -31,6 +32,7 @@ function setTab(id) {
     if (el.tagName === 'FIELDSET') el.disabled = !on;
   });
   resetCsv();
+  document.getElementById('csv-card').hidden = !tpl().csv; // fixed-text labels have no batch
   renderCsvDesc();
   updatePreview();
 }
@@ -66,7 +68,7 @@ function renderOptionsSummary() {
 // Reads every enabled named input (inactive tabs sit in disabled fieldsets).
 function collect() {
   const v = { ...options, template: activeTab, mode: labelMode };
-  form.querySelectorAll('input[name]').forEach(el => {
+  form.querySelectorAll('input[name], textarea[name]').forEach(el => {
     if (el.matches(':disabled')) return;
     v[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   });
@@ -99,7 +101,7 @@ const PATTERNS = [
   '11010011100','1100011101011',
 ];
 
-function drawBarcode(canvas, text, barModule = 3) {
+function drawBarcode(canvas, text, barModule = 3, quiet = 10) {
   const BAR_MODULE = Math.max(1, Math.round(barModule));
   const HEIGHT = 80;
   const START = 104;
@@ -117,13 +119,13 @@ function drawBarcode(canvas, text, barModule = 3) {
   let totalModules = 0;
   for (const s of symbols) totalModules += (PATTERNS[s] || '11011001100').length;
 
-  canvas.width = totalModules * BAR_MODULE + 20;
+  canvas.width = totalModules * BAR_MODULE + quiet * 2;
   canvas.height = HEIGHT;
 
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, HEIGHT);
 
-  let x = 10;
+  let x = quiet;
   for (const s of symbols) {
     for (const bit of (PATTERNS[s] || '11011001100')) {
       if (bit === '1') ctx.fillRect(x, 0, BAR_MODULE, HEIGHT);
@@ -145,26 +147,125 @@ function updateDevicePreview(cfg) {
   if (labelName) { try { drawBarcode(barcodeCanvas, labelName, moduleWidth); } catch (_) {} }
 }
 
+// Draws one centered text line, scaled so its on-screen width matches the estimated printed
+// width (l.width dots), so the preview never looks narrower than the label will print.
+function renderTextLine(el, l, pw, ll) {
+  const span = document.createElement('span');
+  span.textContent = l.text || ' ';
+  el.replaceChildren(span);
+  el.style.top = `${(l.y / ll) * 100}%`;
+  el.style.fontSize = `${(l.h / pw) * 100}cqw`;
+  el.style.transform = 'none';
+  const natural = span.getBoundingClientRect().width;
+  const target = (l.width / pw) * el.clientWidth;
+  el.style.transform = natural && target ? `scaleX(${target / natural})` : `scaleX(${l.w / l.h})`;
+}
+
 function updateRmaPreview(cfg) {
   const { pw, ll, lines } = templates.rma.layout(cfg);
   document.getElementById('rma-preview').style.aspectRatio = `${pw} / ${ll}`;
   lines.forEach((l, i) => {
-    const el = document.getElementById(`rma-line-${i}`);
-    el.textContent = l.text || ' ';
-    el.style.top = `${(l.y / ll) * 100}%`;
-    el.style.fontSize = `${(l.h / pw) * 100}cqw`;
-    el.style.transform = `scaleX(${l.w / l.h})`;
+    renderTextLine(document.getElementById(`rma-line-${i}`), l, pw, ll);
   });
   document.getElementById('rmaNumber-hint').textContent =
     `(prints as ${templates.rma.formatRma(cfg.rmaNumber) || 'RMA#000000'})`;
+}
+
+function updateLoginPreview(cfg) {
+  const { pw, ll, user, pass, text } = templates.login.layout(cfg);
+  document.getElementById('login-preview').style.aspectRatio = `${pw} / ${ll}`;
+  const place = (el, x, y) => { el.style.left = `${(x / pw) * 100}%`; el.style.top = `${(y / ll) * 100}%`; };
+
+  for (const [id, b] of [['login-user-bar', user], ['login-pass-bar', pass]]) {
+    const canvas = document.getElementById(id);
+    canvas.hidden = !b.text;
+    if (!b.text) continue;
+    try { drawBarcode(canvas, b.text, 1, 0); } catch (_) {}
+    place(canvas, b.x, b.y);
+    canvas.style.width = `${((b.modules * b.m) / pw) * 100}%`;
+    canvas.style.height = `${(b.h / ll) * 100}%`;
+  }
+
+  const textEl = document.getElementById('login-user-text');
+  textEl.textContent = user.text;
+  place(textEl, text.x, text.y);
+  textEl.style.fontSize = `${(text.h / pw) * 100}cqw`;
+}
+
+function updateItnPreview(cfg) {
+  const { pw, ll, rows } = templates.itn.layout(cfg);
+  document.getElementById('itn-preview').style.aspectRatio = `${pw} / ${ll}`;
+  const pct = (v, of) => `${(v / of) * 100}%`;
+  const centeredText = (el, text, t) => {
+    el.textContent = text || ' ';
+    el.style.top = pct(t.y, ll);
+    el.style.fontSize = `${(t.h / pw) * 100}cqw`;
+  };
+
+  rows.forEach((r, i) => {
+    centeredText(document.getElementById(`itn-cap-${i}`), r.caption.text, r.caption);
+    centeredText(document.getElementById(`itn-val-${i}`), r.value, r.text);
+    const canvas = document.getElementById(`itn-bar-${i}`);
+    canvas.hidden = !r.value;
+    if (!r.value) return;
+    // Preview draws subset B; the printer packs digit runs (subset C) into the same width.
+    try { drawBarcode(canvas, r.value, 1, 0); } catch (_) {}
+    canvas.style.left = pct(r.bar.x, pw);
+    canvas.style.top = pct(r.bar.y, ll);
+    canvas.style.width = pct(r.bar.width, pw);
+    canvas.style.height = pct(r.bar.h, ll);
+  });
+}
+
+function updateHazmatPreview(cfg) {
+  const { pw, ll, lines } = templates.hazmat.layout(cfg);
+  document.getElementById('hazmat-preview').style.aspectRatio = `${pw} / ${ll}`;
+  lines.forEach((l, i) => {
+    renderTextLine(document.getElementById(`hazmat-line-${i}`), l, pw, ll);
+  });
+}
+
+// Text-block labels (OMD Customs, Mexico Broker, ...): markup ids are `${id}-preview`,
+// `${id}-reset`, and the textarea `${id}Text`.
+function updateTextBlockPreview(t, cfg) {
+  const { pw, ll, lines } = t.layout(cfg);
+  const box = document.getElementById(`${t.id}-preview`);
+  box.style.aspectRatio = `${pw} / ${ll}`;
+  const els = lines.map(() => Object.assign(document.createElement('div'), { className: 'rma-line' }));
+  box.replaceChildren(...els);
+  lines.forEach((l, i) => renderTextLine(els[i], l, pw, ll));
+}
+
+for (const t of Object.values(templates).filter(t => t.kind === 'text-block')) {
+  const textEl = document.getElementById(t.field);
+  textEl.value = t.defaultText;
+  document.getElementById(`${t.id}-reset`).addEventListener('click', () => {
+    textEl.value = t.defaultText;
+    updatePreview();
+  });
+}
+
+// Secret fields (e.g. passwords) are masked in anything shown on screen.
+function maskSecrets(cfg) {
+  const out = { ...cfg };
+  for (const f of tpl().secretFields || []) if (out[f]) out[f] = '*'.repeat(String(out[f]).length);
+  return out;
 }
 
 function updatePreview() {
   const cfg = collect();
   if (activeTab === 'device') updateDevicePreview(cfg);
   if (activeTab === 'rma') updateRmaPreview(cfg);
-  zplOutput.textContent = tpl().build(cfg);
+  if (activeTab === 'login') updateLoginPreview(cfg);
+  if (activeTab === 'itn') updateItnPreview(cfg);
+  if (activeTab === 'hazmat') updateHazmatPreview(cfg);
+  if (tpl().kind === 'text-block') updateTextBlockPreview(tpl(), cfg);
+  zplOutput.textContent = tpl().build(maskSecrets(cfg));
 }
+
+document.getElementById('showPassword').addEventListener('change', (e) => {
+  document.getElementById('password').type = e.target.checked ? 'text' : 'password';
+});
 
 form.addEventListener('input', updatePreview);
 form.addEventListener('change', updatePreview);
@@ -213,6 +314,7 @@ form.addEventListener('submit', async (e) => {
 let csvRows = [];
 
 function renderCsvDesc() {
+  if (!tpl().csv) return;
   const { required, columns } = tpl().csv;
   const code = cols => cols.map(c => `<code>${c}</code>`).join(', ');
   document.getElementById('csv-desc').innerHTML =
@@ -247,8 +349,9 @@ function renderTable(rows) {
 
   const cols = tpl().csv.columns.filter(c => rows.some(r => r[c]));
   thead.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}<th>status</th></tr>`;
+  const secret = tpl().secretFields || [];
   tbody.innerHTML = rows.map(row =>
-    `<tr>${cols.map(c => `<td>${row[c] ? esc(row[c]) : '<span style="color:var(--muted)">—</span>'}</td>`).join('')}<td>—</td></tr>`
+    `<tr>${cols.map(c => `<td>${row[c] ? esc(secret.includes(c) ? '••••••' : row[c]) : '<span style="color:var(--muted)">—</span>'}</td>`).join('')}<td>—</td></tr>`
   ).join('');
 }
 
@@ -366,6 +469,9 @@ document.getElementById('download-template').addEventListener('click', () => {
   }
   if (p.get('rma')) document.getElementById('rmaNumber').value = p.get('rma');
   if (p.get('item')) document.getElementById('itemId').value = p.get('item');
+  if (p.get('user')) document.getElementById('username').value = p.get('user');
+  if (p.get('order')) document.getElementById('orderNumber').value = p.get('order');
+  if (p.get('itn')) document.getElementById('itnNumber').value = p.get('itn');
   renderOptionsSummary();
   setTab(p.get('tab') || 'device');
 })();
