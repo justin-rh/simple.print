@@ -2,38 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const net = require('net');
 const path = require('path');
+const { templates } = require('./public/templates');
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
-
-function buildZpl({ labelName, deviceIp, printWidth, labelLength, fontSize, barcodeHeight, quantity, mode, showInterpLine }) {
-  const pw = parseInt(printWidth) || 1200;
-  const ll = parseInt(labelLength) || 600;
-  const fs = parseInt(fontSize) || 60;
-  const bh = parseInt(barcodeHeight) || 150;
-  const qty = Math.max(1, parseInt(quantity) || 1);
-  // Code 128B module count: 11 start + 11*len data + 11 check + 13 stop
-  const numModules = 35 + 11 * labelName.length;
-  const moduleWidth = mode === 'barcode'
-    ? Math.min(10, Math.round((pw * 0.75) / numModules * 10) / 10)
-    : 5;
-  const barcodeWidth = Math.round(numModules * moduleWidth);
-  const barcodeX = Math.max(0, Math.round((pw - barcodeWidth) / 2));
-  const barcodeY = mode === 'barcode' ? Math.round((ll - bh) / 2) : 240;
-  const interp = showInterpLine === false || showInterpLine === 'false' ? 'N' : 'Y';
-
-  let zpl = `^XA^PW${pw}^LL${ll}^CI28`;
-  if (mode !== 'barcode') {
-    zpl += `^CF0,${fs}^FO0,80^FB${pw},1,0,C,0^FD${labelName}^FS`;
-  }
-  zpl += `^BY${moduleWidth},3,${bh}^FO${barcodeX},${barcodeY}^BCN,${bh},${interp},N,N^FD${labelName}^FS`;
-  if (mode !== 'barcode') {
-    zpl += `^CF0,55^FO0,${ll - 50}^FB${pw},1,0,C,0^FD${deviceIp}^FS`;
-  }
-  zpl += `^PQ${qty}^XZ`;
-  return zpl;
-}
 
 function sendZpl(printerIp, printerPort, zpl) {
   return new Promise((resolve, reject) => {
@@ -56,17 +29,28 @@ function sendZpl(printerIp, printerPort, zpl) {
   });
 }
 
-app.post('/print', async (req, res) => {
-  const { labelName, deviceIp, printerIp, printerPort, printWidth, labelLength, fontSize, barcodeHeight, quantity, mode, showInterpLine } = req.body;
+// Missing required fields for a template + printer target.
+function missingFields(tpl, config) {
+  const missing = tpl.missing(config);
+  if (!config.printerIp) missing.push('printerIp');
+  if (!config.printerPort) missing.push('printerPort');
+  return missing;
+}
 
-  if (!labelName || (mode !== 'barcode' && !deviceIp) || !printerIp || !printerPort) {
-    return res.status(400).json({ error: 'All fields are required.' });
+app.post('/print', async (req, res) => {
+  const config = req.body || {};
+  const tpl = templates[config.template || 'device'];
+  if (!tpl) return res.status(400).json({ error: `Unknown template: ${config.template}` });
+
+  const missing = missingFields(tpl, config);
+  if (missing.length) {
+    return res.status(400).json({ error: `Missing required fields: ${missing.join(', ')}` });
   }
 
-  const zpl = buildZpl({ labelName, deviceIp, printWidth, labelLength, fontSize, barcodeHeight, quantity, mode, showInterpLine });
+  const zpl = tpl.build(config);
 
   try {
-    await sendZpl(printerIp, printerPort, zpl);
+    await sendZpl(config.printerIp, config.printerPort, zpl);
     res.json({ ok: true, zpl });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -74,7 +58,9 @@ app.post('/print', async (req, res) => {
 });
 
 app.post('/print-batch', async (req, res) => {
-  const { labels, defaults } = req.body;
+  const { labels, defaults, template } = req.body || {};
+  const tpl = templates[template || 'device'];
+  if (!tpl) return res.status(400).json({ error: `Unknown template: ${template}` });
 
   if (!Array.isArray(labels) || labels.length === 0) {
     return res.status(400).json({ error: 'labels array is required.' });
@@ -82,21 +68,23 @@ app.post('/print-batch', async (req, res) => {
 
   const results = [];
 
-  for (const label of labels) {
-    const config = { ...defaults, ...label };
+  for (const row of labels) {
+    // Blank CSV cells fall back to the defaults.
+    const config = { ...defaults };
+    for (const [k, v] of Object.entries(row)) if (v !== '' && v != null) config[k] = v;
+    const label = tpl.describe(config);
 
-    if (!config.labelName || !config.deviceIp || !config.printerIp || !config.printerPort) {
-      results.push({ ok: false, labelName: config.labelName || '(unknown)', error: 'Missing required fields.' });
+    const missing = missingFields(tpl, config);
+    if (missing.length) {
+      results.push({ ok: false, label, error: `Missing: ${missing.join(', ')}` });
       continue;
     }
 
-    const zpl = buildZpl(config);
-
     try {
-      await sendZpl(config.printerIp, config.printerPort, zpl);
-      results.push({ ok: true, labelName: config.labelName });
+      await sendZpl(config.printerIp, config.printerPort, tpl.build(config));
+      results.push({ ok: true, label });
     } catch (err) {
-      results.push({ ok: false, labelName: config.labelName, error: err.message });
+      results.push({ ok: false, label, error: err.message });
     }
   }
 

@@ -1,4 +1,7 @@
-// ── Live preview ──────────────────────────────────────────────
+const { templates } = window.LabelTemplates;
+
+// ── Elements ──────────────────────────────────────────────────
+const form = document.getElementById('print-form');
 const labelNameEl = document.getElementById('labelName');
 const deviceIpEl = document.getElementById('deviceIp');
 const previewLabelName = document.getElementById('preview-label-name');
@@ -7,7 +10,36 @@ const previewDeviceIp = document.getElementById('preview-device-ip');
 const zplOutput = document.getElementById('zpl-output');
 const barcodeCanvas = document.getElementById('barcode-canvas');
 
-// ── Mode toggle ────────────────────────────────────────────────
+const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]);
+
+// ── Tabs (label templates) ─────────────────────────────────────
+let activeTab = 'device';
+const tpl = () => templates[activeTab];
+
+function setTab(id) {
+  if (!templates[id]) return;
+  activeTab = id;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const on = b.dataset.tab === id;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('[data-template]').forEach(el => {
+    const on = el.dataset.template === id;
+    el.hidden = !on;
+    if (el.tagName === 'FIELDSET') el.disabled = !on;
+  });
+  resetCsv();
+  renderCsvDesc();
+  updatePreview();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => setTab(btn.dataset.tab));
+});
+
+// ── Device label: mode toggle ──────────────────────────────────
 let labelMode = 'full';
 
 document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -16,11 +48,9 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
     document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
     document.getElementById('labelName-hint').textContent =
       labelMode === 'barcode' ? '(barcode data)' : '(header text + barcode)';
-    const deviceIpGroup = document.getElementById('deviceIp-group');
-    const deviceIpInput = document.getElementById('deviceIp');
     const isBarcodeMode = labelMode === 'barcode';
-    deviceIpGroup.style.display = isBarcodeMode ? 'none' : '';
-    deviceIpInput.required = !isBarcodeMode;
+    document.getElementById('deviceIp-group').style.display = isBarcodeMode ? 'none' : '';
+    deviceIpEl.required = !isBarcodeMode;
     updatePreview();
   });
 });
@@ -33,6 +63,17 @@ toggle.addEventListener('click', () => {
   toggle.setAttribute('aria-expanded', String(!expanded));
   collapseBody.hidden = expanded;
 });
+
+// ── Form values for the active tab ─────────────────────────────
+// Reads every enabled named input (inactive tabs sit in disabled fieldsets).
+function collect() {
+  const v = { template: activeTab, mode: labelMode };
+  form.querySelectorAll('input[name]').forEach(el => {
+    if (el.matches(':disabled')) return;
+    v[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  return v;
+}
 
 // ── Minimal Code 128B barcode renderer ────────────────────────
 const PATTERNS = [
@@ -93,52 +134,42 @@ function drawBarcode(canvas, text, barModule = 3) {
   }
 }
 
-function buildZplLocal() {
-  const pw = parseInt(document.getElementById('printWidth').value) || 1200;
-  const ll = parseInt(document.getElementById('labelLength').value) || 600;
-  const fs = parseInt(document.getElementById('fontSize').value) || 60;
-  const bh = parseInt(document.getElementById('barcodeHeight').value) || 150;
-  const qty = Math.max(1, parseInt(document.getElementById('quantity').value) || 1);
-  const labelName = labelNameEl.value || '';
-  const deviceIp = deviceIpEl.value || '';
-  const numModules = 35 + 11 * labelName.length;
-  const moduleWidth = labelMode === 'barcode'
-    ? Math.min(10, Math.round((pw * 0.75) / numModules * 10) / 10)
-    : 5;
-  const barcodeWidth = Math.round(numModules * moduleWidth);
-  const barcodeX = Math.max(0, Math.round((pw - barcodeWidth) / 2));
-  const barcodeY = labelMode === 'barcode' ? Math.round((ll - bh) / 2) : 240;
-  const interp = document.getElementById('showInterpLine').checked ? 'Y' : 'N';
+// ── Preview ────────────────────────────────────────────────────
+function updateDevicePreview(cfg) {
+  const labelName = cfg.labelName || '';
+  const { moduleWidth } = templates.device.layout(cfg);
+  previewLabelName.style.display = labelMode === 'full' ? '' : 'none';
+  previewLabelName.textContent = labelName || ' ';
+  previewBarcodeText.style.display = cfg.showInterpLine ? '' : 'none';
+  previewBarcodeText.textContent = labelName || ' ';
+  previewDeviceIp.style.display = labelMode === 'full' ? '' : 'none';
+  previewDeviceIp.textContent = cfg.deviceIp || ' ';
+  if (labelName) { try { drawBarcode(barcodeCanvas, labelName, moduleWidth); } catch (_) {} }
+}
 
-  let zpl = `^XA^PW${pw}^LL${ll}^CI28`;
-  if (labelMode === 'full') {
-    zpl += `^CF0,${fs}^FO0,80^FB${pw},1,0,C,0^FD${labelName}^FS`;
-  }
-  zpl += `^BY${moduleWidth},3,${bh}^FO${barcodeX},${barcodeY}^BCN,${bh},${interp},N,N^FD${labelName}^FS`;
-  if (labelMode !== 'barcode') {
-    zpl += `^CF0,55^FO0,${ll - 50}^FB${pw},1,0,C,0^FD${deviceIp}^FS`;
-  }
-  zpl += `^PQ${qty}^XZ`;
-  return { zpl, moduleWidth };
+function updateRmaPreview(cfg) {
+  const { pw, ll, lines } = templates.rma.layout(cfg);
+  document.getElementById('rma-preview').style.aspectRatio = `${pw} / ${ll}`;
+  lines.forEach((l, i) => {
+    const el = document.getElementById(`rma-line-${i}`);
+    el.textContent = l.text || ' ';
+    el.style.top = `${(l.y / ll) * 100}%`;
+    el.style.fontSize = `${(l.h / pw) * 100}cqw`;
+    el.style.transform = `scaleX(${l.w / l.h})`;
+  });
+  document.getElementById('rmaNumber-hint').textContent =
+    `(prints as ${templates.rma.formatRma(cfg.rmaNumber) || 'RMA#000000'})`;
 }
 
 function updatePreview() {
-  const labelName = labelNameEl.value;
-  const deviceIp = deviceIpEl.value;
-  const showInterp = document.getElementById('showInterpLine').checked;
-  const { zpl, moduleWidth } = buildZplLocal();
-
-  previewLabelName.style.display = labelMode === 'full' ? '' : 'none';
-  previewLabelName.textContent = labelName || ' ';
-  previewBarcodeText.style.display = showInterp ? '' : 'none';
-  previewBarcodeText.textContent = labelName || ' ';
-  previewDeviceIp.style.display = labelMode === 'full' ? '' : 'none';
-  previewDeviceIp.textContent = deviceIp || ' ';
-  if (labelName) { try { drawBarcode(barcodeCanvas, labelName, moduleWidth); } catch (_) {} }
-  zplOutput.textContent = zpl;
+  const cfg = collect();
+  if (activeTab === 'device') updateDevicePreview(cfg);
+  if (activeTab === 'rma') updateRmaPreview(cfg);
+  zplOutput.textContent = tpl().build(cfg);
 }
 
-document.querySelectorAll('input').forEach(el => el.addEventListener('input', updatePreview));
+form.addEventListener('input', updatePreview);
+form.addEventListener('change', updatePreview);
 
 // ── Toast ──────────────────────────────────────────────────────
 let toastTimer;
@@ -151,25 +182,13 @@ function showToast(msg, type = '') {
 }
 
 // ── Single print ───────────────────────────────────────────────
-document.getElementById('print-form').addEventListener('submit', async (e) => {
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('print-btn');
   btn.disabled = true;
   btn.textContent = 'Sending…';
 
-  const body = {
-    labelName: document.getElementById('labelName').value,
-    deviceIp: document.getElementById('deviceIp').value,
-    printerIp: document.getElementById('printerIp').value,
-    printerPort: document.getElementById('printerPort').value,
-    printWidth: document.getElementById('printWidth').value,
-    labelLength: document.getElementById('labelLength').value,
-    fontSize: document.getElementById('fontSize').value,
-    barcodeHeight: document.getElementById('barcodeHeight').value,
-    quantity: document.getElementById('quantity').value,
-    mode: labelMode,
-    showInterpLine: document.getElementById('showInterpLine').checked,
-  };
+  const body = collect();
 
   try {
     const res = await fetch('/print', {
@@ -193,21 +212,27 @@ document.getElementById('print-form').addEventListener('submit', async (e) => {
 });
 
 // ── CSV parsing ────────────────────────────────────────────────
-const REQUIRED_COLS = ['labelName', 'deviceIp'];
-const ALL_COLS = ['labelName', 'deviceIp', 'printerIp', 'printerPort', 'quantity'];
-
 let csvRows = [];
+
+function renderCsvDesc() {
+  const { required, columns } = tpl().csv;
+  const code = cols => cols.map(c => `<code>${c}</code>`).join(', ');
+  document.getElementById('csv-desc').innerHTML =
+    `Upload a CSV to print multiple ${esc(tpl().name)}s. Columns: ${code(required)}, ` +
+    `and optionally ${code(columns.filter(c => !required.includes(c)))}. ` +
+    `Optional columns fall back to the Printer Target values above.`;
+}
 
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) throw new Error('CSV must have a header row and at least one data row.');
 
   const headers = lines[0].split(',').map(h => h.trim());
-  for (const col of REQUIRED_COLS) {
+  for (const col of tpl().csv.required) {
     if (!headers.includes(col)) throw new Error(`CSV is missing required column: "${col}"`);
   }
 
-  return lines.slice(1).filter(l => l.trim()).map((line, i) => {
+  return lines.slice(1).filter(l => l.trim()).map(line => {
     const vals = line.split(',').map(v => v.trim());
     const row = {};
     headers.forEach((h, idx) => { row[h] = vals[idx] ?? ''; });
@@ -222,11 +247,19 @@ function renderTable(rows) {
 
   meta.innerHTML = `<strong>${rows.length}</strong> label${rows.length !== 1 ? 's' : ''} ready to print`;
 
-  const cols = ALL_COLS.filter(c => rows.some(r => r[c]));
+  const cols = tpl().csv.columns.filter(c => rows.some(r => r[c]));
   thead.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}<th>status</th></tr>`;
   tbody.innerHTML = rows.map(row =>
-    `<tr>${cols.map(c => `<td>${row[c] || '<span style="color:var(--muted)">—</span>'}</td>`).join('')}<td>—</td></tr>`
+    `<tr>${cols.map(c => `<td>${row[c] ? esc(row[c]) : '<span style="color:var(--muted)">—</span>'}</td>`).join('')}<td>—</td></tr>`
   ).join('');
+}
+
+function resetCsv() {
+  csvRows = [];
+  document.getElementById('csv-input').value = '';
+  document.getElementById('csv-preview').hidden = true;
+  document.getElementById('batch-progress').hidden = true;
+  document.getElementById('batch-results').innerHTML = '';
 }
 
 document.getElementById('csv-input').addEventListener('change', (e) => {
@@ -248,12 +281,7 @@ document.getElementById('csv-input').addEventListener('change', (e) => {
   reader.readAsText(file);
 });
 
-document.getElementById('csv-clear').addEventListener('click', () => {
-  csvRows = [];
-  document.getElementById('csv-input').value = '';
-  document.getElementById('csv-preview').hidden = true;
-  document.getElementById('batch-progress').hidden = true;
-});
+document.getElementById('csv-clear').addEventListener('click', resetCsv);
 
 // ── Batch print ────────────────────────────────────────────────
 document.getElementById('batch-print-btn').addEventListener('click', async () => {
@@ -263,13 +291,14 @@ document.getElementById('batch-print-btn').addEventListener('click', async () =>
   batchBtn.disabled = true;
   batchBtn.textContent = 'Printing…';
 
+  const v = collect();
   const defaults = {
-    printerIp: document.getElementById('printerIp').value,
-    printerPort: document.getElementById('printerPort').value,
-    printWidth: document.getElementById('printWidth').value,
-    labelLength: document.getElementById('labelLength').value,
-    fontSize: document.getElementById('fontSize').value,
-    barcodeHeight: document.getElementById('barcodeHeight').value,
+    printerIp: v.printerIp,
+    printerPort: v.printerPort,
+    printWidth: v.printWidth,
+    labelLength: v.labelLength,
+    fontSize: v.fontSize,
+    barcodeHeight: v.barcodeHeight,
   };
 
   const progressWrap = document.getElementById('batch-progress');
@@ -285,9 +314,10 @@ document.getElementById('batch-print-btn').addEventListener('click', async () =>
     const res = await fetch('/print-batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ labels: csvRows, defaults }),
+      body: JSON.stringify({ template: activeTab, labels: csvRows, defaults }),
     });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     const results = data.results || [];
     const total = results.length;
     const ok = results.filter(r => r.ok).length;
@@ -299,8 +329,8 @@ document.getElementById('batch-print-btn').addEventListener('click', async () =>
       const div = document.createElement('div');
       div.className = `result-row ${r.ok ? 'result-ok' : 'result-err'}`;
       div.innerHTML = r.ok
-        ? `<span class="result-icon">✓</span><span>${r.labelName}</span>`
-        : `<span class="result-icon">✗</span><span>${r.labelName}</span><span class="result-msg">${r.error}</span>`;
+        ? `<span class="result-icon">✓</span><span>${esc(r.label)}</span>`
+        : `<span class="result-icon">✗</span><span>${esc(r.label)}</span><span class="result-msg">${esc(r.error)}</span>`;
       resultsEl.appendChild(div);
     });
 
@@ -317,15 +347,16 @@ document.getElementById('batch-print-btn').addEventListener('click', async () =>
 
 // ── Download template ──────────────────────────────────────────
 document.getElementById('download-template').addEventListener('click', () => {
-  const csv = 'labelName,deviceIp,printerIp,printerPort,quantity\nPHLABELS330,10.180.2.113,10.164.0.100,9100,1\nPHLABELS331,10.180.2.114,,, \n';
-  const blob = new Blob([csv], { type: 'text/csv' });
+  const { sample, filename } = tpl().csv;
+  const blob = new Blob([sample], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'labels-template.csv';
+  a.download = filename;
   a.click();
 });
 
 // ── Init ───────────────────────────────────────────────────────
+// URL params: ?labelName=...&ip=...  (device tab), ?tab=rma&rma=770&item=A2TMYJ-02
 (function () {
   const p = new URLSearchParams(window.location.search);
   const ln = p.get('labelName');
@@ -335,5 +366,7 @@ document.getElementById('download-template').addEventListener('click', () => {
     deviceIpEl.value = ip;
     document.getElementById('printerIp').value = ip;
   }
+  if (p.get('rma')) document.getElementById('rmaNumber').value = p.get('rma');
+  if (p.get('item')) document.getElementById('itemId').value = p.get('item');
+  setTab(p.get('tab') || 'device');
 })();
-updatePreview();

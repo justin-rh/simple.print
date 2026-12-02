@@ -14,12 +14,19 @@
     </header>
 
     <main>
-      <div class="mode-toggle" role="group" aria-label="Label mode">
-        <button type="button" class="mode-btn active" data-mode="full">Full Label</button>
-        <button type="button" class="mode-btn" data-mode="barcode">Barcode Only</button>
-      </div>
+      <nav class="tabs" role="tablist" aria-label="Label type">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="device">Device Label</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rma">RMA Label</button>
+      </nav>
 
       <form id="print-form">
+
+        <!-- ── Device label ── -->
+        <fieldset class="template-panel" data-template="device">
+        <div class="mode-toggle" role="group" aria-label="Label mode">
+          <button type="button" class="mode-btn active" data-mode="full">Full Label</button>
+          <button type="button" class="mode-btn" data-mode="barcode">Barcode Only</button>
+        </div>
 
         <section class="card">
           <h2>Label Content</h2>
@@ -36,10 +43,32 @@
             <input type="number" id="quantity" name="quantity" value="1" min="1" max="999" />
           </div>
           <label class="checkbox-label">
-            <input type="checkbox" id="showInterpLine" checked />
+            <input type="checkbox" id="showInterpLine" name="showInterpLine" checked />
             Show text under barcode
           </label>
         </section>
+        </fieldset>
+
+        <!-- ── RMA label ── -->
+        <fieldset class="template-panel" data-template="rma" hidden disabled>
+        <section class="card">
+          <h2>Label Content</h2>
+          <div class="row">
+            <div class="field-group">
+              <label for="rmaNumber">RMA Number <span class="hint" id="rmaNumber-hint">(prints as RMA#000770)</span></label>
+              <input type="text" id="rmaNumber" name="rmaNumber" value="770" inputmode="numeric" autocomplete="off" required />
+            </div>
+            <div class="field-group">
+              <label for="itemId">Item ID <span class="hint">(second line)</span></label>
+              <input type="text" id="itemId" name="itemId" value="A2TMYJ-02" autocomplete="off" required />
+            </div>
+          </div>
+          <div class="field-group short">
+            <label for="rmaQuantity">Copies</label>
+            <input type="number" id="rmaQuantity" name="quantity" value="1" min="1" max="999" />
+          </div>
+        </section>
+        </fieldset>
 
         <section class="card">
           <h2>Printer Target</h2>
@@ -70,7 +99,7 @@
                 <input type="number" id="labelLength" name="labelLength" value="600" />
               </div>
             </div>
-            <div class="row">
+            <div class="row" data-template="device">
               <div class="field-group">
                 <label for="fontSize">Font Size <span class="hint">(dots)</span></label>
                 <input type="number" id="fontSize" name="fontSize" value="60" />
@@ -85,13 +114,17 @@
 
         <section class="card preview-card">
           <h2>Label Preview</h2>
-          <div class="label-preview" id="label-preview">
+          <div class="label-preview" id="label-preview" data-template="device">
             <div class="preview-top" id="preview-label-name">PHLABELS330</div>
             <div class="preview-barcode">
               <canvas id="barcode-canvas"></canvas>
               <div class="preview-barcode-text" id="preview-barcode-text">PHLABELS330</div>
             </div>
             <div class="preview-bottom" id="preview-device-ip">10.180.2.113</div>
+          </div>
+          <div class="label-preview rma-preview" id="rma-preview" data-template="rma" hidden>
+            <div class="rma-line" id="rma-line-0"></div>
+            <div class="rma-line" id="rma-line-1"></div>
           </div>
           <div class="zpl-block">
             <label>ZPL Output</label>
@@ -108,11 +141,7 @@
       <!-- CSV Batch Section -->
       <section class="card csv-card" id="csv-card">
         <h2>Batch Print via CSV</h2>
-        <p class="csv-desc">
-          Upload a CSV to print multiple labels. Columns: <code>labelName</code>, <code>deviceIp</code>,
-          and optionally <code>printerIp</code>, <code>printerPort</code>, <code>quantity</code>.
-          Optional columns fall back to the Printer Target values above.
-        </p>
+        <p class="csv-desc" id="csv-desc"></p>
         <div class="csv-actions">
           <label class="btn-secondary" for="csv-input">Choose CSV</label>
           <input type="file" id="csv-input" accept=".csv,text/csv" />
@@ -147,6 +176,7 @@
     <div id="toast" class="toast" aria-live="polite"></div>
   </div>
 
+  <script src="templates.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -462,3 +462,55 @@ td.status-err { color: var(--error); }
 
 .toast.success { border-color: var(--success); color: var(--success); }
 .toast.error { border-color: var(--error); color: var(--error); }
+
+/* Label type tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-bottom: -1px;
+  padding: 10px 18px;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+fieldset.template-panel { border: none; min-width: 0; }
+[hidden] { display: none !important; }
+
+/* RMA preview: positioned to scale with the label's dot geometry */
+.rma-preview {
+  display: block;
+  position: relative;
+  padding: 0;
+  min-height: 0;
+  aspect-ratio: 2 / 1;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.rma-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1;
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 700;
+  font-stretch: condensed;
+}
+.row + .field-group { margin-top: 16px; }

@@ -4,6 +4,13 @@ A web UI for printing ZPL labels directly to Zebra printers over the network.
 
 ## Features
 
+Labels are organized into tabs, one per label format:
+
+- **Device Label** — header text, Code 128 barcode, and device IP (Full Label / Barcode Only modes)
+- **RMA Label** — two large lines: `RMA#` + the RMA number zero-padded to 6 digits (e.g. `770` → `RMA#000770`), and an item ID
+
+Device Label options:
+
 - **Full Label mode** — prints a header text, centered Code 128 barcode, and device IP at the bottom
 - **Barcode Only mode** — prints a wide barcode scaled to ~75% of label width, vertically centered
 - **Show/hide text under barcode** — toggles the human-readable interpretation line
@@ -48,6 +55,20 @@ PHLABELS331,10.180.2.114,,,2
 | `quantity` | No | Number of copies (defaults to 1) |
 
 > `deviceIp` is not used in Barcode Only mode.
+
+### RMA Label CSV
+
+Switch to the RMA Label tab before uploading. Blank cells fall back to the Printer Target fields.
+
+```csv
+rmaNumber,itemId,printerIp,printerPort,quantity
+770,A2TMYJ-02,10.164.0.100,9100,1
+771,A2TMYJ-03,,,2
+```
+
+## Adding a label format
+
+Each format is one entry in `public/templates.js` (used by both the browser and the server). Add an entry with `build`, `missing`, `describe`, and `csv`, then add a tab button, a `<fieldset data-template="...">` for its inputs, and a preview block in `public/index.html`.
 
 ## How It Works
 
