@@ -4,7 +4,7 @@ A web UI for printing ZPL labels directly to Zebra printers over the network.
 
 ## Features
 
-Labels are organized into tabs, one per label format:
+Pick a format from the **Label Type** dropdown. Printer target, print width, and label length live on the **Options** page (gear icon, top right), are saved in your browser, and apply to every label type:
 
 - **Device Label** — header text, Code 128 barcode, and device IP (Full Label / Barcode Only modes)
 - **RMA Label** — two large lines: `RMA#` + the RMA number zero-padded to 6 digits (e.g. `770` → `RMA#000770`), and an item ID
@@ -16,7 +16,7 @@ Device Label options:
 - **Show/hide text under barcode** — toggles the human-readable interpretation line
 - **Copies** — uses the ZPL `^PQ` command to print multiple copies in one job
 - **Live preview** — label preview and ZPL output update as you type
-- **Advanced settings** — configure print width, label length, font size, and barcode height in dots
+- **Header font size / barcode height** — set in the Device Label content (the Options page holds print width and label length)
 - **CSV batch printing** — upload a CSV to print multiple labels in one go, with per-label status reporting
 - **Download template** — generates a pre-filled CSV template to get started
 
@@ -38,7 +38,7 @@ Then open [http://localhost:3000](http://localhost:3000).
 
 ## CSV Format
 
-Upload a CSV file to print multiple labels at once. Required columns are `labelName` and `deviceIp`. All other columns are optional and fall back to whatever is set in the Printer Target fields.
+Upload a CSV file to print multiple labels at once. Required columns are `labelName` and `deviceIp`. All other columns are optional and fall back to the values on the Options page.
 
 ```csv
 labelName,deviceIp,printerIp,printerPort,quantity
@@ -58,7 +58,7 @@ PHLABELS331,10.180.2.114,,,2
 
 ### RMA Label CSV
 
-Switch to the RMA Label tab before uploading. Blank cells fall back to the Printer Target fields.
+Select RMA Label in the Label Type dropdown before uploading. Blank cells fall back to the values on the Options page.
 
 ```csv
 rmaNumber,itemId,printerIp,printerPort,quantity
@@ -68,7 +68,7 @@ rmaNumber,itemId,printerIp,printerPort,quantity
 
 ## Adding a label format
 
-Each format is one entry in `public/templates.js` (used by both the browser and the server). Add an entry with `build`, `missing`, `describe`, and `csv`, then add a tab button, a `<fieldset data-template="...">` for its inputs, and a preview block in `public/index.html`.
+Each format is one entry in `public/templates.js` (used by both the browser and the server); it shows up in the Label Type dropdown automatically. Add an entry with `build`, `missing`, `describe`, and `csv`, then add a `<fieldset data-template="...">` for its inputs, and a preview block in `public/index.html`.
 
 ## How It Works
 

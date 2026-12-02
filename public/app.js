@@ -13,18 +13,18 @@ const barcodeCanvas = document.getElementById('barcode-canvas');
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC_MAP[c]);
 
-// ── Tabs (label templates) ─────────────────────────────────────
+// ── Label type (dropdown, one option per template) ─────────────
 let activeTab = 'device';
 const tpl = () => templates[activeTab];
+const typeSelect = document.getElementById('labelType');
+
+typeSelect.innerHTML = Object.values(templates)
+  .map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
 
 function setTab(id) {
   if (!templates[id]) return;
   activeTab = id;
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    const on = b.dataset.tab === id;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', String(on));
-  });
+  typeSelect.value = id;
   document.querySelectorAll('[data-template]').forEach(el => {
     const on = el.dataset.template === id;
     el.hidden = !on;
@@ -35,9 +35,7 @@ function setTab(id) {
   updatePreview();
 }
 
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => setTab(btn.dataset.tab));
-});
+typeSelect.addEventListener('change', () => setTab(typeSelect.value));
 
 // ── Device label: mode toggle ──────────────────────────────────
 let labelMode = 'full';
@@ -55,19 +53,19 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
   });
 });
 
-// Collapsible advanced section
-const toggle = document.querySelector('.collapse-toggle');
-const collapseBody = document.querySelector('.collapse-body');
-toggle.addEventListener('click', () => {
-  const expanded = toggle.getAttribute('aria-expanded') === 'true';
-  toggle.setAttribute('aria-expanded', String(!expanded));
-  collapseBody.hidden = expanded;
-});
+// ── Options (saved on the Options page) ────────────────────────
+// ?ip= in the URL overrides the saved printer for this visit only.
+const options = window.PrintOptions.load();
+
+function renderOptionsSummary() {
+  document.getElementById('opt-printer').textContent = `${options.printerIp}:${options.printerPort}`;
+  document.getElementById('opt-size').textContent = `${options.printWidth} × ${options.labelLength}`;
+}
 
 // ── Form values for the active tab ─────────────────────────────
 // Reads every enabled named input (inactive tabs sit in disabled fieldsets).
 function collect() {
-  const v = { template: activeTab, mode: labelMode };
+  const v = { ...options, template: activeTab, mode: labelMode };
   form.querySelectorAll('input[name]').forEach(el => {
     if (el.matches(':disabled')) return;
     v[el.name] = el.type === 'checkbox' ? el.checked : el.value;
@@ -220,7 +218,7 @@ function renderCsvDesc() {
   document.getElementById('csv-desc').innerHTML =
     `Upload a CSV to print multiple ${esc(tpl().name)}s. Columns: ${code(required)}, ` +
     `and optionally ${code(columns.filter(c => !required.includes(c)))}. ` +
-    `Optional columns fall back to the Printer Target values above.`;
+    `Optional columns fall back to your Options.`;
 }
 
 function parseCSV(text) {
@@ -364,9 +362,10 @@ document.getElementById('download-template').addEventListener('click', () => {
   if (ln) labelNameEl.value = ln;
   if (ip) {
     deviceIpEl.value = ip;
-    document.getElementById('printerIp').value = ip;
+    options.printerIp = ip;
   }
   if (p.get('rma')) document.getElementById('rmaNumber').value = p.get('rma');
   if (p.get('item')) document.getElementById('itemId').value = p.get('item');
+  renderOptionsSummary();
   setTab(p.get('tab') || 'device');
 })();

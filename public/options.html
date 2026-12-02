@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Options · simple.print</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>simple<span>.print</span></h1>
+      <p>ZPL Label Printer</p>
+      <a class="header-btn header-back" href="./" title="Back to printing">&larr; Back</a>
+    </header>
+
+    <main>
+      <h2 class="page-title">Options</h2>
+      <form id="options-form">
+        <section class="card">
+          <h2>Printer Target</h2>
+          <div class="row">
+            <div class="field-group">
+              <label for="printerIp">Printer IP</label>
+              <input type="text" id="printerIp" name="printerIp" required autocomplete="off" />
+            </div>
+            <div class="field-group short">
+              <label for="printerPort">Port</label>
+              <input type="number" id="printerPort" name="printerPort" min="1" max="65535" required />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Label Settings</h2>
+          <p class="csv-desc">Apply to every label type. 1200 × 600 dots is a 4" × 2" label at 300 dpi.</p>
+          <div class="row">
+            <div class="field-group">
+              <label for="printWidth">Print Width <span class="hint">(dots)</span></label>
+              <input type="number" id="printWidth" name="printWidth" min="1" required />
+            </div>
+            <div class="field-group">
+              <label for="labelLength">Label Length <span class="hint">(dots)</span></label>
+              <input type="number" id="labelLength" name="labelLength" min="1" required />
+            </div>
+          </div>
+        </section>
+
+        <p class="csv-desc">Saved in this browser only. Other people and other browsers keep their own options.</p>
+
+        <div class="csv-batch-actions">
+          <button type="submit" class="btn-print">Save Options</button>
+          <button type="button" class="btn-ghost" id="reset-defaults">Reset to Defaults</button>
+        </div>
+      </form>
+    </main>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script src="options-store.js"></script>
+  <script>
+    const form = document.getElementById('options-form');
+    const fields = Object.keys(PrintOptions.DEFAULTS);
+    const fill = opts => fields.forEach(k => { document.getElementById(k).value = opts[k]; });
+
+    let toastTimer;
+    function showToast(msg, type = '') {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.className = 'toast'; }, 3500);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const values = Object.fromEntries(fields.map(k => [k, document.getElementById(k).value]));
+      if (PrintOptions.save(values)) showToast('Options saved.', 'success');
+      else showToast('This browser blocked saving (private mode?). Options were not saved.', 'error');
+    });
+
+    document.getElementById('reset-defaults').addEventListener('click', () => {
+      fill(PrintOptions.reset());
+      showToast('Options reset to defaults.', 'success');
+    });
+
+    fill(PrintOptions.load());
+  </script>
+</body>
+</html>
